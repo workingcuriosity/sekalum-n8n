@@ -120,7 +120,7 @@ Grant.
 Use [Variant A — Targeted Provider](../examples/sekalum-variant-a-targeted-provider.json)
 when you already know the provider you need.
 
-1. Set **Provider Filter** to the provider name or public provider key.
+1. Under **Additional Options**, set **Provider Filter** to the provider name or public provider key.
 2. Discover performs the unchanged Consumer API request.
 3. The node filters the public Discover items locally.
 4. Resolve receives the selected public `credentialKey` and an explicit field.
@@ -135,7 +135,7 @@ Consumer Grant.
 Use [Variant B — Discover & Select](../examples/sekalum-variant-b-discover-select.json)
 when you want to discover several Credentials and select one later.
 
-1. Leave Provider Filter empty.
+1. Leave **Provider Filter** in **Additional Options** unset or empty.
 2. Discover returns all accessible Credentials as separate items.
 3. Replace `selectedCredentialKey` in the Code node with the public
    `credentialKey` selected by your workflow.

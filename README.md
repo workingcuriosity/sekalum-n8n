@@ -85,7 +85,7 @@ Consumer API token. Each item exposes the public `credentialKey`, metadata,
 runtime-public values, and permitted field contract; it never contains secret
 values.
 
-The optional **Provider Filter** supports two local-selection variants:
+Under **Additional Options**, the optional **Provider Filter** supports two local-selection variants:
 
 - **Variant A — specific provider:** enter a provider name such as `Twitch` or
   `OpenAI API`. After the unchanged Discover request succeeds, the node filters

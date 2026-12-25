@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { NodeHelpers, type IExecuteSingleFunctions, type INode, type INodeParameters } from 'n8n-workflow';
+import variantA from '../examples/sekalum-variant-a-targeted-provider.json';
+import variantB from '../examples/sekalum-variant-b-discover-select.json';
 import { CredentialHubApi } from '../credentials/CredentialHubApi.credentials';
 import {
 	CredentialHub,
@@ -142,16 +145,76 @@ describe('Sekalum n8n package contract', () => {
 		expect(JSON.stringify(description)).not.toMatch(/secret:\s*true.*resolve|resolve.*secret:\s*true/i);
 	});
 
-	it('exposes an optional local Provider Filter only for Discover', () => {
-		const providerFilter = properties.find((property) => property.name === 'providerFilter');
-
-		expect(providerFilter).toMatchObject({
-			displayName: 'Provider Filter',
-			type: 'string',
+	it('exposes an optional local Provider Filter in Additional Options only for Discover', () => {
+		const additionalOptions = properties.find((property) => property.name === 'additionalOptions');
+		expect(additionalOptions).toMatchObject({
+			displayName: 'Additional Options',
+			type: 'collection',
+			default: {},
+			displayOptions: { show: { resource: ['credential'], operation: ['discover'] } },
+		});
+		const providerFilter = (additionalOptions?.options as typeof properties | undefined)?.find(
+			(property) => property.name === 'providerFilter',
+		);
+		expect(providerFilter).toMatchObject({ displayName: 'Provider Filter', type: 'string', default: '' });
+		expect(providerFilter?.required).not.toBe(true);
+		expect(providerFilter?.description).toContain('Consumer API remains unchanged');
+		expect(properties.find((property) => property.name === 'providerFilter')).toMatchObject({
+			type: 'hidden',
 			default: '',
 		});
-		expect(providerFilter?.description).toContain('Consumer API remains unchanged');
-		expect(providerFilter?.displayOptions).toEqual({ show: { resource: ['credential'], operation: ['discover'] } });
+	});
+
+	async function discoverWith(parameters: INodeParameters) {
+		const node: INode = {
+			id: 'discover-test', name: 'Discover', type: 'n8n-nodes-sekalum.credentialHub',
+			typeVersion: 1, position: [0, 0],
+			parameters: { resource: 'credential', operation: 'discover', ...parameters },
+		};
+		// Use the same parameter normalization as the n8n Workflow constructor.
+		const normalized = NodeHelpers.getNodeParameters(properties, node.parameters, true, false, node, description);
+		const getNodeParameter = (name: string, fallback: unknown) => {
+			let value: unknown = normalized;
+			for (const part of name.split('.')) {
+				value = (value as Record<string, unknown> | undefined)?.[part];
+			}
+			return value ?? fallback;
+		};
+		const discover = operation?.options?.find((option) => option.value === 'discover');
+		const postReceive = discover?.routing?.output?.postReceive?.[0];
+		if (typeof postReceive !== 'function') throw new Error('Discover callback missing');
+		const items = await postReceive.call({ getNodeParameter } as IExecuteSingleFunctions, [], {
+			body: { data: { credentials: [
+				{ credentialKey: 'twitch', providerKey: 'twitch' },
+				{ credentialKey: 'openai', providerKey: 'openai' },
+			] } },
+			headers: {}, statusCode: 200,
+		});
+		return items.map(({ json }) => json.credentialKey);
+	}
+
+	it.each([
+		['no filter', {}, ['twitch', 'openai']],
+		['new filter', { additionalOptions: { providerFilter: 'openai' } }, ['openai']],
+		['legacy filter', { providerFilter: 'twitch' }, ['twitch']],
+		['legacy filter with empty collection', { providerFilter: 'twitch', additionalOptions: {} }, ['twitch']],
+		['new filter takes precedence', { providerFilter: 'twitch', additionalOptions: { providerFilter: 'openai' } }, ['openai']],
+		['explicit empty new filter takes precedence', { providerFilter: 'twitch', additionalOptions: { providerFilter: '' } }, ['twitch', 'openai']],
+	] as const)('runs Discover with %s after n8n parameter normalization', async (_name, parameters, expected) => {
+		expect(await discoverWith(parameters)).toEqual(expected);
+	});
+
+	it('preserves the parameters of the existing exported workflows', async () => {
+		for (const workflow of [variantA, variantB]) {
+			const node = workflow.nodes.find((entry) => entry.parameters.operation === 'discover') as INode;
+			const original = structuredClone(node.parameters);
+			const normalized = NodeHelpers.getNodeParameters(properties, node.parameters, true, false, node, description);
+			expect(normalized?.providerFilter).toBe(original.providerFilter);
+			expect(node.parameters).toEqual(original);
+			const resolve = workflow.nodes.find((entry) => entry.parameters.operation === 'resolve') as INode;
+			const resolveParameters = NodeHelpers.getNodeParameters(properties, resolve.parameters, true, false, resolve, description);
+			expect(resolveParameters).toEqual(resolve.parameters);
+		}
 	});
 
 	it('uses declarative routing so n8n owns item linking and standard errors', () => {
