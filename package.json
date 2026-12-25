@@ -1,6 +1,6 @@
 {
   "name": "n8n-nodes-sekalum",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Native n8n community node Sekalum for the Credential HUB Consumer API.",
   "license": "MIT",
   "keywords": [

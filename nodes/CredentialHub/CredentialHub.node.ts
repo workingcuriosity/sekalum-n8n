@@ -48,7 +48,11 @@ async function processDiscoveryResponse(
 	_inputData: INodeExecutionData[],
 	responseData: IN8nHttpFullResponse,
 ): Promise<INodeExecutionData[]> {
-	const providerFilter = String(this.getNodeParameter('providerFilter', '') ?? '');
+	const providerFilter = String(
+		this.getNodeParameter('additionalOptions.providerFilter', null) ??
+			this.getNodeParameter('providerFilter', '') ??
+			'',
+	);
 	return filterDiscoveryCredentials(
 		mapDiscoveryCredentials(isDataObject(responseData.body) ? responseData.body : {}),
 		providerFilter,
@@ -138,14 +142,31 @@ export class CredentialHub implements INodeType {
 				default: 'discover',
 			},
 			{
+				displayName: 'Additional Options',
+				name: 'additionalOptions',
+				type: 'collection',
+				placeholder: 'Add Option',
+				default: {},
+				displayOptions: { show: showDiscoverOperation },
+				options: [
+					{
+						displayName: 'Provider Filter',
+						name: 'providerFilter',
+						type: 'string',
+						default: '',
+						placeholder: 'Provider name or key',
+						description:
+							'All providers: Returns every accessible credential. Specific provider: Filters Discover results locally. The Consumer API remains unchanged. Leave empty for all providers.',
+					},
+				],
+			},
+			{
+				// n8n drops unknown parameters when loading workflows. Retain the old path for existing workflows.
 				displayName: 'Provider Filter',
 				name: 'providerFilter',
-				type: 'string',
+				type: 'hidden',
 				default: '',
-				placeholder: 'Provider name or key',
 				displayOptions: { show: showDiscoverOperation },
-				description:
-					'All providers: Returns every accessible credential. Specific provider: Filters Discover results locally. The Consumer API remains unchanged. Leave empty for all providers.',
 			},
 			{
 				displayName: 'Credential Key',
